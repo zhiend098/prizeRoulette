@@ -1,0 +1,1663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prize Roulette — Interactive Name Wheel</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Prize Roulette" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <style>
+    :root {
+      --bg-dark: #0b1120;
+      --card-bg: rgba(15, 23, 42, 0.78);
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-dark);
+      background-image:
+        radial-gradient(at 10% 10%, rgba(99, 102, 241, 0.22) 0px, transparent 50%),
+        radial-gradient(at 90% 15%, rgba(236, 72, 153, 0.2) 0px, transparent 48%),
+        radial-gradient(at 50% 90%, rgba(16, 185, 129, 0.14) 0px, transparent 52%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    }
+
+    /* Glassmorphism panels */
+    .glass-panel {
+      background: var(--card-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.55);
+    }
+
+    /* Festive Spinning Button */
+    .btn-spin {
+      background: linear-gradient(135deg, #f59e0b 0%, #ef4444 50%, #ec4899 100%);
+      box-shadow: 0 10px 30px rgba(236, 72, 153, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+    .btn-spin:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 14px 36px rgba(236, 72, 153, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+      filter: brightness(1.06);
+    }
+    .btn-spin:active:not(:disabled) {
+      transform: translateY(1px) scale(0.98);
+    }
+    .btn-spin:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      filter: grayscale(0.3);
+    }
+
+    /* Pointer bounce when ticking */
+    .pointer-tick {
+      transform: translateX(-50%) rotate(-16deg) !important;
+    }
+
+    /* Modal animation */
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.82) translateY(20px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop-in {
+      animation: popIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Confetti canvas overlay */
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 60;
+    }
+
+    /* Subtle pulse on center spin button */
+    @keyframes ringPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.45); }
+      50% { box-shadow: 0 0 0 14px rgba(251, 191, 36, 0); }
+    }
+    .center-hub-pulse {
+      animation: ringPulse 2.4s infinite;
+    }
+
+    /* Grand Winner modal effects */
+    @keyframes crownFloat {
+      0%, 100% { transform: translateY(0) rotate(-3deg); }
+      50% { transform: translateY(-6px) rotate(3deg); }
+    }
+    .animate-crown {
+      animation: crownFloat 2.2s ease-in-out infinite;
+    }
+    @keyframes shimmerGlow {
+      0%, 100% { box-shadow: 0 0 35px rgba(251, 191, 36, 0.35), 0 0 80px rgba(236, 72, 153, 0.2); }
+      50% { box-shadow: 0 0 55px rgba(251, 191, 36, 0.55), 0 0 110px rgba(236, 72, 153, 0.35); }
+    }
+    .winner-glow {
+      animation: shimmerGlow 2.4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-pink-500/30 selection:text-pink-100">
+
+  <!-- Confetti Overlay -->
+  <canvas id="confettiCanvas"></canvas>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-70 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-slate-900/95 border border-slate-700/80 text-slate-100 text-sm font-medium shadow-2xl transition-all duration-300" style="z-index: 80;">
+    <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400"></i>
+    <span id="toastMessage">Saved!</span>
+  </div>
+
+  <!-- Main Container -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 flex flex-col min-h-screen">
+
+    <!-- Header -->
+    <header class="glass-panel rounded-2xl px-4 sm:px-6 py-3.5 mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 via-pink-500 to-indigo-500 flex items-center justify-center shadow-lg">
+          <i class="fa-solid fa-dharmachakra text-white text-xl"></i>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight bg-gradient-to-r from-amber-200 via-pink-200 to-indigo-200 bg-clip-text text-transparent">
+            Prize Roulette
+          </h1>
+          <p class="text-[11px] sm:text-xs text-slate-400">Interactive Name Wheel &amp; Giveaway Tracker</p>
+        </div>
+      </div>
+
+      <!-- Header Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Sound Toggle -->
+        <button id="muteBtn" onclick="toggleMute()" title="Toggle sound effects" class="px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/70 text-slate-200 text-xs sm:text-sm font-medium flex items-center gap-2 transition">
+          <i id="muteIcon" class="fa-solid fa-volume-high text-amber-400"></i>
+          <span class="hidden sm:inline" id="muteLabel">Sound On</span>
+        </button>
+
+        <!-- Install / Shortcut Button -->
+        <button id="installInfoBtn" onclick="openInstallModal()" class="px-3 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+          <i class="fa-solid fa-download"></i>
+          <span>Install / Shortcut</span>
+        </button>
+
+        <!-- Fullscreen Toggle -->
+        <button id="fullscreenBtn" onclick="toggleFullscreen()" class="px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/70 text-slate-200 text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+          <i id="fullscreenIcon" class="fa-solid fa-expand"></i>
+          <span class="hidden sm:inline" id="fullscreenLabel">Fullscreen</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Top-Level Tabs: Wheel Only, Active Names, Picked List -->
+    <nav class="glass-panel rounded-2xl p-1.5 mb-5 grid grid-cols-3 gap-1.5 max-w-2xl mx-auto w-full">
+      <button id="tabBtnWheel" onclick="switchTab('wheel')" class="tab-btn px-3 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition bg-gradient-to-r from-pink-500 to-amber-500 text-white shadow-lg">
+        <i class="fa-solid fa-dharmachakra"></i>
+        <span>Wheel</span>
+      </button>
+      <button id="tabBtnNames" onclick="switchTab('names')" class="tab-btn px-3 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition text-slate-400 hover:text-white">
+        <i class="fa-solid fa-users"></i>
+        <span>Active Names</span>
+        <span id="activeCountBadge" class="px-2 py-0.5 text-[11px] rounded-full bg-slate-800 text-slate-300">0</span>
+      </button>
+      <button id="tabBtnPicked" onclick="switchTab('picked')" class="tab-btn px-3 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition text-slate-400 hover:text-white">
+        <i class="fa-solid fa-trophy text-amber-400"></i>
+        <span>Picked List</span>
+        <span id="pickedCountBadge" class="px-2 py-0.5 text-[11px] rounded-full bg-slate-800 text-slate-300">0</span>
+      </button>
+    </nav>
+
+    <!-- MAIN WORKSPACE: Dedicated Tab Views -->
+    <main class="flex-1 w-full max-w-4xl mx-auto flex flex-col">
+
+      <!-- TAB 1: WHEEL ONLY -->
+      <section id="tabWheel" class="glass-panel rounded-3xl p-4 sm:p-6 flex flex-col items-center justify-center relative w-full">
+        <!-- Custom Event Title / Banner -->
+        <div id="eventBannerWrap" class="w-full max-w-[560px] text-center mb-2">
+          <h2 id="wheelTitleDisplay" class="font-display text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-amber-200 via-pink-200 to-indigo-200 bg-clip-text text-transparent drop-shadow-sm">
+            Grand Prize Raffle
+          </h2>
+        </div>
+
+        <!-- Wheel Wrapper -->
+        <div id="wheelContainer" class="relative w-full max-w-[520px] aspect-square flex items-center justify-center mx-auto my-2">
+          <!-- Outer Glow Ring -->
+          <div class="absolute inset-2 rounded-full bg-gradient-to-tr from-amber-500/20 via-pink-500/20 to-indigo-500/20 blur-xl pointer-events-none"></div>
+
+          <!-- Top Pointer -->
+          <div id="wheelPointer" class="absolute -top-2 sm:-top-3 left-1/2 -translate-x-1/2 z-20 transition-transform duration-75 origin-top drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)] pointer-events-none">
+            <svg width="42" height="50" viewBox="0 0 42 50" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M21 48L4 12C2 7.5 5.2 2 10.2 2H31.8C36.8 2 40 7.5 38 12L21 48Z" fill="url(#pointerGrad)" stroke="#ffffff" stroke-width="2.5"/>
+              <circle cx="21" cy="13" r="4.5" fill="#0f172a" stroke="#fde68a" stroke-width="2"/>
+              <defs>
+                <linearGradient id="pointerGrad" x1="21" y1="2" x2="21" y2="48" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#fde047"/>
+                  <stop offset="1" stop-color="#f97316"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+
+          <!-- Canvas -->
+          <canvas id="wheelCanvas" class="w-full h-full cursor-pointer rounded-full drop-shadow-[0_20px_40px_rgba(0,0,0,0.55)]"></canvas>
+
+          <!-- Center Spin Hub -->
+          <button id="centerSpinBtn" onclick="spinWheel()" aria-label="Spin the wheel" class="center-hub-pulse absolute w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-slate-950 border-4 border-amber-300 shadow-2xl flex flex-col items-center justify-center text-white font-display font-extrabold tracking-wider text-sm sm:text-base hover:scale-105 active:scale-95 transition z-10 cursor-pointer">
+            <span class="bg-gradient-to-b from-amber-200 to-amber-500 bg-clip-text text-transparent">SPIN</span>
+          </button>
+        </div>
+
+        <!-- Primary Action Bar -->
+        <div class="w-full max-w-[520px] mt-4 flex flex-wrap items-center justify-center gap-3">
+          <button id="spinBtn" onclick="spinWheel()" class="btn-spin px-8 py-3.5 rounded-2xl text-white font-display font-extrabold text-base sm:text-lg tracking-wide flex items-center gap-2.5 cursor-pointer">
+            <i class="fa-solid fa-play"></i>
+            <span>SPIN THE WHEEL</span>
+          </button>
+          <button onclick="shuffleNames()" class="px-4 py-3.5 rounded-2xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-slate-200 font-semibold text-sm flex items-center gap-2 transition">
+            <i class="fa-solid fa-shuffle text-indigo-400"></i>
+            <span>Shuffle</span>
+          </button>
+        </div>
+
+        <!-- Rotation / Spin Duration Control -->
+        <div class="w-full max-w-[440px] mt-4 px-4 py-3 rounded-2xl bg-slate-900/75 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-200">
+            <i class="fa-solid fa-stopwatch text-amber-400"></i>
+            <span>Spin Duration (sec)</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="adjustSpinDuration(-1)" aria-label="Decrease spin duration" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-bold text-base flex items-center justify-center transition">
+              <i class="fa-solid fa-minus text-xs"></i>
+            </button>
+            <input id="spinDurationInput" type="number" min="1" max="20" step="1" value="5" onchange="handleSpinDurationChange()" class="w-16 h-9 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-amber-400 text-center text-sm font-bold text-amber-300 outline-none" />
+            <button type="button" onclick="adjustSpinDuration(1)" aria-label="Increase spin duration" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-bold text-base flex items-center justify-center transition">
+              <i class="fa-solid fa-plus text-xs"></i>
+            </button>
+            <button type="button" onclick="resetSpinDuration()" title="Reset to default (5s)" class="ml-1 px-2.5 h-9 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-[11px] font-semibold text-slate-300 transition">
+              Default
+            </button>
+          </div>
+        </div>
+
+        <p class="mt-3 text-xs text-slate-400 text-center">
+          Click the wheel or press <kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300">Space</kbd> to spin. Winner is automatically moved to the Picked List tab.
+        </p>
+      </section>
+
+      <!-- TAB 2: ACTIVE NAMES LIST -->
+      <section id="tabNames" class="hidden glass-panel rounded-3xl p-4 sm:p-6 flex-col gap-4 w-full">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-users text-pink-400"></i>
+              Active Names List
+            </h2>
+            <p class="text-xs text-slate-400">One name per line</p>
+          </div>
+          <span id="remainingText" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+            0 remaining
+          </span>
+        </div>
+
+        <!-- Textarea -->
+        <div class="relative">
+          <textarea id="namesTextarea" rows="12" placeholder="Enter names here (one per line)&#10;e.g.&#10;Alice&#10;Bob&#10;Charlie" class="w-full rounded-2xl bg-slate-950/70 border border-slate-700/80 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/30 text-slate-100 placeholder-slate-500 p-3.5 text-sm leading-relaxed outline-none resize-y transition" oninput="handleNamesInput()"></textarea>
+        </div>
+
+        <!-- List Action Buttons -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <button onclick="sortNames()" class="px-3 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-slate-200 text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-arrow-down-a-z text-sky-400"></i> Sort A–Z
+          </button>
+          <button onclick="removeDuplicates()" class="px-3 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-slate-200 text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-filter text-amber-400"></i> Remove Dupes
+          </button>
+          <button onclick="loadSampleNames()" class="px-3 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-slate-200 text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-wand-magic-sparkles text-purple-400"></i> Sample Names
+          </button>
+          <button onclick="clearActiveNames()" class="px-3 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs sm:text-sm font-medium flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-trash"></i> Clear List
+          </button>
+        </div>
+
+        <!-- Auto-remove setting -->
+        <label class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-slate-900/70 border border-slate-800 cursor-pointer">
+          <span class="text-xs sm:text-sm text-slate-300 font-medium">Auto-remove winner after spin</span>
+          <input id="autoRemoveToggle" type="checkbox" checked onchange="saveState()" class="w-4 h-4 accent-pink-500 rounded cursor-pointer" />
+        </label>
+
+        <!-- Custom Event Title & Color Theme Card -->
+        <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+            <i class="fa-solid fa-palette text-pink-400"></i>
+            Event Banner &amp; Wheel Theme
+          </h3>
+          <div>
+            <label for="wheelTitleInput" class="block text-xs text-slate-400 mb-1">Custom Wheel Title / Event Banner</label>
+            <input id="wheelTitleInput" type="text" placeholder="e.g. Grand Prize Raffle" oninput="handleWheelTitleInput()" class="w-full rounded-xl bg-slate-950/80 border border-slate-700 focus:border-pink-400 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 outline-none transition" />
+          </div>
+          <div>
+            <label for="themeSelect" class="block text-xs text-slate-400 mb-1">Wheel Color Theme</label>
+            <select id="themeSelect" onchange="handleThemeChange()" class="w-full rounded-xl bg-slate-950/80 border border-slate-700 focus:border-pink-400 px-3 py-2 text-sm text-slate-100 outline-none transition cursor-pointer">
+              <option value="classic">Vibrant Classic</option>
+              <option value="neon">Neon Night</option>
+              <option value="gold">Golden Gala</option>
+              <option value="pastel">Pastel Party</option>
+              <option value="holiday">Holiday Red &amp; Green</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Voice Reader Settings Card -->
+        <div class="p-4 rounded-2xl bg-slate-900/70 border border-slate-800 space-y-3">
+          <label class="flex items-center justify-between gap-3 cursor-pointer">
+            <span class="text-xs sm:text-sm text-slate-200 font-semibold flex items-center gap-2">
+              <i class="fa-solid fa-bullhorn text-amber-400"></i>
+              <span>Voice Reader (announce winner)</span>
+            </span>
+            <input id="voiceReaderToggle" type="checkbox" checked onchange="saveState()" class="w-4 h-4 accent-amber-500 rounded cursor-pointer" />
+          </label>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label for="voiceSelect" class="block text-xs text-slate-400 mb-1">Voice Picker</label>
+              <select id="voiceSelect" onchange="saveState()" class="w-full rounded-xl bg-slate-950/80 border border-slate-700 focus:border-amber-400 px-3 py-2 text-xs sm:text-sm text-slate-100 outline-none transition cursor-pointer">
+                <option value="">System Default Voice</option>
+              </select>
+            </div>
+            <div>
+              <label for="voiceRateInput" class="flex items-center justify-between text-xs text-slate-400 mb-1">
+                <span>Speech Speed</span>
+                <span id="voiceRateLabel" class="text-amber-300 font-semibold">0.95x</span>
+              </label>
+              <input id="voiceRateInput" type="range" min="0.6" max="1.5" step="0.05" value="0.95" oninput="handleVoiceRateInput()" class="w-full accent-amber-400 cursor-pointer" />
+            </div>
+          </div>
+
+          <div>
+            <label for="voiceTemplateInput" class="block text-xs text-slate-400 mb-1">
+              Regular Winner Announcement <span class="text-slate-500">(use <code>{name}</code>)</span>
+            </label>
+            <div class="flex gap-2">
+              <input id="voiceTemplateInput" type="text" placeholder="Congratulations! The winner is {name}!" oninput="saveState()" class="flex-1 rounded-xl bg-slate-950/80 border border-slate-700 focus:border-amber-400 px-3 py-2 text-xs sm:text-sm text-slate-100 outline-none transition" />
+              <button type="button" onclick="testVoiceAnnouncement(false)" class="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-xs font-semibold shrink-0 transition flex items-center gap-1.5">
+                <i class="fa-solid fa-play"></i> Test
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label for="grandVoiceTemplateInput" class="block text-xs text-slate-400 mb-1">
+              Grand Winner Announcement <span class="text-slate-500">(last person, use <code>{name}</code>)</span>
+            </label>
+            <div class="flex gap-2">
+              <input id="grandVoiceTemplateInput" type="text" placeholder="Congratulations! Our grand winner is {name}!" oninput="saveState()" class="flex-1 rounded-xl bg-slate-950/80 border border-slate-700 focus:border-pink-400 px-3 py-2 text-xs sm:text-sm text-slate-100 outline-none transition" />
+              <button type="button" onclick="testVoiceAnnouncement(true)" class="px-3 py-2 rounded-xl bg-pink-500/20 hover:bg-pink-500/30 border border-pink-400/40 text-pink-200 text-xs font-semibold shrink-0 transition flex items-center gap-1.5">
+                <i class="fa-solid fa-play"></i> Test
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Data Transfer / Backup Card -->
+        <div class="pt-4 border-t border-slate-800/90">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5 flex items-center gap-2">
+            <i class="fa-solid fa-hard-drive text-indigo-400"></i>
+            Save &amp; Move to Another Device
+          </h3>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="exportJSON()" title="Download full backup (.json)" class="px-2.5 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/30 text-indigo-200 text-xs font-semibold flex flex-col items-center gap-1 transition">
+              <i class="fa-solid fa-file-export text-sm"></i>
+              <span>Export JSON</span>
+            </button>
+            <button onclick="exportCSV()" title="Download winners & names (.csv)" class="px-2.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 text-xs font-semibold flex flex-col items-center gap-1 transition">
+              <i class="fa-solid fa-file-csv text-sm"></i>
+              <span>Export CSV</span>
+            </button>
+            <label title="Upload a saved .json backup" class="px-2.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/30 text-amber-200 text-xs font-semibold flex flex-col items-center gap-1 transition cursor-pointer">
+              <i class="fa-solid fa-file-import text-sm"></i>
+              <span>Import JSON</span>
+              <input type="file" accept=".json,application/json" class="hidden" onchange="importJSON(event)" />
+            </label>
+          </div>
+          <p class="mt-2 text-[11px] text-slate-500 leading-relaxed">
+            Auto-saved locally in your browser. Use <strong class="text-slate-400">Export JSON</strong> to download a backup and <strong class="text-slate-400">Import JSON</strong> on another device.
+          </p>
+        </div>
+      </section>
+
+      <!-- TAB 3: PICKED LIST (WINNERS) -->
+      <section id="tabPicked" class="hidden glass-panel rounded-3xl p-4 sm:p-6 flex-col gap-4 w-full">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-trophy text-amber-400"></i>
+              Picked Winners List
+            </h2>
+            <p class="text-xs text-slate-400">Ordered by pick time</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="copyWinnersList()" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/30 text-indigo-200 text-xs font-semibold flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-copy"></i> Copy
+            </button>
+            <button onclick="restoreAllWinners()" class="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-rotate-left"></i> Restore All
+            </button>
+            <button onclick="clearWinnersList()" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-trash"></i> Clear All
+            </button>
+          </div>
+        </div>
+
+        <!-- Winners List Container -->
+        <div id="winnersContainer" class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- GRAND WINNER MODAL -->
+  <div id="winnerModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+    <div class="animate-pop-in winner-glow glass-panel rounded-3xl max-w-lg w-full p-7 sm:p-9 text-center border-2 border-amber-300/60 relative overflow-hidden">
+      <!-- Ambient gradient layers -->
+      <div class="absolute inset-0 bg-gradient-to-br from-amber-500/20 via-pink-500/15 to-indigo-500/20 pointer-events-none"></div>
+      <div class="absolute -top-16 -left-16 w-40 h-40 bg-amber-400/25 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-16 -right-16 w-44 h-44 bg-pink-500/25 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div class="relative z-10">
+        <!-- Floating Crown + Trophy Badge -->
+        <div class="relative w-20 h-20 mx-auto mb-4 flex items-center justify-center">
+          <div class="animate-crown w-20 h-20 rounded-3xl bg-gradient-to-br from-yellow-300 via-amber-400 to-orange-500 flex items-center justify-center shadow-2xl shadow-amber-500/40 border-2 border-white/60">
+            <i class="fa-solid fa-crown text-slate-950 text-4xl drop-shadow"></i>
+          </div>
+        </div>
+
+        <!-- Pill Banner -->
+        <div id="winnerBannerPill" class="hidden inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[11px] font-extrabold uppercase tracking-[0.22em] mb-3">
+          <i class="fa-solid fa-sparkles"></i>
+          <span>Grand Winner</span>
+          <i class="fa-solid fa-sparkles"></i>
+        </div>
+
+        <!-- Winner Name Showcase -->
+        <div class="my-2 px-4 py-4 rounded-2xl bg-slate-950/65 border border-amber-300/25 shadow-inner">
+          <h2 id="winnerNameDisplay" class="font-display text-3xl sm:text-5xl font-extrabold bg-gradient-to-r from-amber-100 via-yellow-200 to-pink-200 bg-clip-text text-transparent break-words leading-tight">
+            Winner
+          </h2>
+        </div>
+
+        <p class="text-xs sm:text-sm text-slate-300 mt-3 mb-6">Congratulations! What would you like to do next?</p>
+
+        <div class="flex flex-col sm:flex-row gap-2.5 justify-center">
+          <button id="modalRemoveBtn" onclick="confirmWinner(true)" class="flex-1 px-5 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 hover:brightness-110 text-white font-bold text-sm shadow-lg shadow-emerald-500/25 transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-check-double"></i> Move to Picked List
+          </button>
+          <button id="modalKeepBtn" onclick="confirmWinner(false)" class="px-5 py-3.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-slate-200 font-semibold text-sm transition">
+            Keep on Wheel
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSTALL / SHORTCUT MODAL -->
+  <div id="installModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="animate-pop-in glass-panel rounded-3xl max-w-lg w-full p-6 border border-indigo-400/30 relative">
+      <div class="flex items-start justify-between gap-4 mb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300">
+            <i class="fa-solid fa-download text-lg"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-white">Install / Create Google Shortcut</h3>
+            <p class="text-xs text-slate-400">Run Prize Roulette like a fullscreen app</p>
+          </div>
+        </div>
+        <button onclick="closeInstallModal()" class="text-slate-400 hover:text-white p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Native PWA Install Button (shown when supported) -->
+      <div id="nativeInstallWrap" class="hidden mb-4 p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-between gap-3">
+        <div class="text-xs text-emerald-200">
+          Your browser supports one-click installation!
+        </div>
+        <button onclick="triggerNativeInstall()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition">
+          Install App
+        </button>
+      </div>
+
+      <div class="space-y-3 text-sm text-slate-300">
+        <div class="p-3.5 rounded-2xl bg-slate-900/70 border border-slate-800">
+          <p class="font-semibold text-white mb-1"><i class="fa-brands fa-chrome text-amber-400 mr-1.5"></i>Google Chrome (Desktop):</p>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            Click the <strong>3-dot menu (⋮)</strong> in the top-right → <strong>Cast, save, and share</strong> → <strong>Create shortcut…</strong> (or <strong>Install page as app</strong>), check <em>"Open as window"</em>, and click <strong>Create</strong>.
+          </p>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-slate-900/70 border border-slate-800">
+          <p class="font-semibold text-white mb-1"><i class="fa-solid fa-mobile-screen text-sky-400 mr-1.5"></i>Android / iPhone:</p>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            On Android Chrome, tap <strong>⋮ → Add to Home screen / Install app</strong>. On iPhone Safari, tap <strong>Share → Add to Home Screen</strong>.
+          </p>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-slate-900/70 border border-slate-800">
+          <p class="font-semibold text-white mb-1"><i class="fa-solid fa-arrow-right-arrow-left text-pink-400 mr-1.5"></i>Moving to another device:</p>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            In the <strong>Names &amp; Wheel</strong> tab, click <strong>Export JSON</strong> to download your saved wheel and winners list, then open this app on the new device and click <strong>Import JSON</strong>.
+          </p>
+        </div>
+      </div>
+
+      <div class="mt-5 flex justify-end">
+        <button onclick="closeInstallModal()" class="px-5 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-semibold text-sm transition">
+          Got it
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONFIRM CLEAR MODAL (no alert/confirm) -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="animate-pop-in glass-panel rounded-2xl max-w-sm w-full p-6 border border-slate-700">
+      <h3 id="confirmTitle" class="text-lg font-bold text-white mb-2">Are you sure?</h3>
+      <p id="confirmMessage" class="text-sm text-slate-400 mb-5">This action cannot be undone.</p>
+      <div class="flex justify-end gap-2.5">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium transition">Cancel</button>
+        <button id="confirmActionBtn" class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-sm font-bold transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /***********************************************************
+     * 1. PWA Manifest Injection (Single-file friendly)
+     ***********************************************************/
+    (function injectManifest() {
+      try {
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#0f172a"/><circle cx="96" cy="96" r="72" fill="#ec4899"/><path d="M96 96 L96 24 A72 72 0 0 1 168 96 Z" fill="#f59e0b"/><path d="M96 96 L168 96 A72 72 0 0 1 96 168 Z" fill="#10b981"/><path d="M96 96 L96 168 A72 72 0 0 1 24 96 Z" fill="#6366f1"/><circle cx="96" cy="96" r="18" fill="#0f172a" stroke="#fde68a" stroke-width="6"/></svg>`;
+        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+        const manifest = {
+          name: 'Prize Roulette — Name Wheel',
+          short_name: 'Prize Roulette',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#0b1120',
+          theme_color: '#0f172a',
+          icons: [
+            { src: iconUrl, sizes: '192x192', type: 'image/svg+xml' },
+            { src: iconUrl, sizes: '512x512', type: 'image/svg+xml' }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        const manifestUrl = URL.createObjectURL(blob);
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = manifestUrl;
+        document.head.appendChild(link);
+      } catch (e) {
+        console.warn('Manifest injection skipped:', e);
+      }
+    })();
+
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      document.getElementById('nativeInstallWrap').classList.remove('hidden');
+    });
+
+    async function triggerNativeInstall() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      if (choice.outcome === 'accepted') {
+        showToast('App installed! Check your desktop or home screen.', 'success');
+      }
+      deferredInstallPrompt = null;
+      document.getElementById('nativeInstallWrap').classList.add('hidden');
+    }
+
+    /***********************************************************
+     * 2. State Management & Persistence
+     ***********************************************************/
+    const STORAGE_KEY = 'prize_roulette_state_v1';
+    const DEFAULT_SPIN_DURATION = 5;
+    const DEFAULT_WHEEL_TITLE = 'Grand Prize Raffle';
+    const DEFAULT_VOICE_TEMPLATE = 'Congratulations! The winner is {name}!';
+    const DEFAULT_GRAND_VOICE_TEMPLATE = 'Congratulations! Our grand winner is {name}!';
+    const DEFAULT_NAMES = [
+      'Alice', 'Bob', 'Charlie', 'Diana', 'Ethan',
+      'Fiona', 'Gabriel', 'Hannah', 'Isaac', 'Julia'
+    ];
+
+    const THEMES = {
+      classic: [
+        '#6366f1', '#ec4899', '#f59e0b', '#10b981',
+        '#06b6d4', '#8b5cf6', '#f43f5e', '#14b8a6',
+        '#3b82f6', '#eab308', '#d946ef', '#22c55e'
+      ],
+      neon: [
+        '#ff007f', '#00f5d4', '#9b5de5', '#fee440',
+        '#00bbf9', '#f15bb5', '#00ff87', '#ff5400'
+      ],
+      gold: [
+        '#b45309', '#d97706', '#f59e0b', '#fbbf24',
+        '#1e293b', '#334155', '#92400e', '#ca8a04'
+      ],
+      pastel: [
+        '#f9a8d4', '#c4b5fd', '#93c5fd', '#6ee7b7',
+        '#fde68a', '#fdba74', '#fca5a5', '#a5f3fc'
+      ],
+      holiday: [
+        '#dc2626', '#16a34a', '#b91c1c', '#15803d',
+        '#eab308', '#991b1b', '#166534', '#f59e0b'
+      ]
+    };
+
+    let state = {
+      names: [...DEFAULT_NAMES],
+      picked: [], // { id, name, timestamp }
+      muted: false,
+      autoRemove: true,
+      voiceEnabled: true,
+      voiceURI: '',
+      voiceRate: 0.95,
+      voiceTemplate: DEFAULT_VOICE_TEMPLATE,
+      grandVoiceTemplate: DEFAULT_GRAND_VOICE_TEMPLATE,
+      theme: 'classic',
+      wheelTitle: DEFAULT_WHEEL_TITLE,
+      spinDuration: DEFAULT_SPIN_DURATION
+    };
+
+    // Wheel physics / animation state
+    let currentAngle = 0; // radians
+    let isSpinning = false;
+    let spinStartTime = 0;
+    let spinDurationMs = DEFAULT_SPIN_DURATION * 1000;
+    let spinStartAngle = 0;
+    let spinTotalRotation = 0;
+    let lastSegmentIndex = -1;
+    let pendingWinnerIndex = -1;
+    let pendingWinnerName = '';
+    let confirmCallback = null;
+
+    function clampSpinDuration(val) {
+      const n = parseInt(val, 10);
+      if (isNaN(n)) return DEFAULT_SPIN_DURATION;
+      return Math.max(1, Math.min(20, n));
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.names)) state.names = parsed.names;
+          if (Array.isArray(parsed.picked)) state.picked = parsed.picked;
+          if (typeof parsed.muted === 'boolean') state.muted = parsed.muted;
+          if (typeof parsed.autoRemove === 'boolean') state.autoRemove = parsed.autoRemove;
+          if (typeof parsed.voiceEnabled === 'boolean') state.voiceEnabled = parsed.voiceEnabled;
+          if (typeof parsed.voiceURI === 'string') state.voiceURI = parsed.voiceURI;
+          if (typeof parsed.voiceRate === 'number') state.voiceRate = parsed.voiceRate;
+          if (typeof parsed.voiceTemplate === 'string') state.voiceTemplate = parsed.voiceTemplate;
+          if (typeof parsed.grandVoiceTemplate === 'string') state.grandVoiceTemplate = parsed.grandVoiceTemplate;
+          if (typeof parsed.theme === 'string' && THEMES[parsed.theme]) state.theme = parsed.theme;
+          if (typeof parsed.wheelTitle === 'string') state.wheelTitle = parsed.wheelTitle;
+          if (typeof parsed.spinDuration === 'number' || typeof parsed.spinDuration === 'string') {
+            state.spinDuration = clampSpinDuration(parsed.spinDuration);
+          }
+        }
+      } catch (e) {
+        console.warn('Could not load saved state:', e);
+      }
+
+      document.getElementById('namesTextarea').value = state.names.join('\n');
+      document.getElementById('autoRemoveToggle').checked = state.autoRemove;
+      document.getElementById('voiceReaderToggle').checked = state.voiceEnabled;
+      document.getElementById('voiceRateInput').value = state.voiceRate;
+      document.getElementById('voiceRateLabel').textContent = `${Number(state.voiceRate).toFixed(2)}x`;
+      document.getElementById('voiceTemplateInput').value = state.voiceTemplate;
+      document.getElementById('grandVoiceTemplateInput').value = state.grandVoiceTemplate;
+      document.getElementById('themeSelect').value = state.theme;
+      document.getElementById('wheelTitleInput').value = state.wheelTitle;
+      updateWheelTitleBanner();
+      document.getElementById('spinDurationInput').value = state.spinDuration;
+      populateVoices();
+      updateMuteUI();
+      updateBadges();
+      renderWinnersList();
+    }
+
+    function saveState() {
+      state.autoRemove = document.getElementById('autoRemoveToggle').checked;
+      state.voiceEnabled = document.getElementById('voiceReaderToggle').checked;
+      state.voiceURI = document.getElementById('voiceSelect').value;
+      state.voiceRate = parseFloat(document.getElementById('voiceRateInput').value) || 0.95;
+      state.voiceTemplate = document.getElementById('voiceTemplateInput').value.trim() || DEFAULT_VOICE_TEMPLATE;
+      state.grandVoiceTemplate = document.getElementById('grandVoiceTemplateInput').value.trim() || DEFAULT_GRAND_VOICE_TEMPLATE;
+      state.theme = document.getElementById('themeSelect').value || 'classic';
+      state.wheelTitle = document.getElementById('wheelTitleInput').value;
+      state.spinDuration = clampSpinDuration(document.getElementById('spinDurationInput').value);
+      document.getElementById('spinDurationInput').value = state.spinDuration;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Failed to save to localStorage:', e);
+      }
+      updateBadges();
+    }
+
+    function handleWheelTitleInput() {
+      state.wheelTitle = document.getElementById('wheelTitleInput').value;
+      updateWheelTitleBanner();
+      saveState();
+    }
+
+    function updateWheelTitleBanner() {
+      const display = document.getElementById('wheelTitleDisplay');
+      const wrap = document.getElementById('eventBannerWrap');
+      const title = (state.wheelTitle || '').trim();
+      if (title) {
+        display.textContent = title;
+        wrap.classList.remove('hidden');
+      } else {
+        wrap.classList.add('hidden');
+      }
+    }
+
+    function handleThemeChange() {
+      state.theme = document.getElementById('themeSelect').value;
+      saveState();
+      drawWheel();
+      showToast('Wheel theme updated!', 'info');
+    }
+
+    function handleVoiceRateInput() {
+      const rate = parseFloat(document.getElementById('voiceRateInput').value) || 0.95;
+      document.getElementById('voiceRateLabel').textContent = `${rate.toFixed(2)}x`;
+      saveState();
+    }
+
+    function adjustSpinDuration(delta) {
+      const input = document.getElementById('spinDurationInput');
+      const next = clampSpinDuration((parseInt(input.value, 10) || DEFAULT_SPIN_DURATION) + delta);
+      state.spinDuration = next;
+      input.value = next;
+      saveState();
+    }
+
+    function handleSpinDurationChange() {
+      const input = document.getElementById('spinDurationInput');
+      const next = clampSpinDuration(input.value);
+      state.spinDuration = next;
+      input.value = next;
+      saveState();
+    }
+
+    function resetSpinDuration() {
+      state.spinDuration = DEFAULT_SPIN_DURATION;
+      document.getElementById('spinDurationInput').value = DEFAULT_SPIN_DURATION;
+      saveState();
+      showToast(`Spin duration reset to default (${DEFAULT_SPIN_DURATION}s)`, 'info');
+    }
+
+    function updateBadges() {
+      document.getElementById('activeCountBadge').textContent = state.names.length;
+      document.getElementById('pickedCountBadge').textContent = state.picked.length;
+      document.getElementById('remainingText').textContent = `${state.names.length} remaining`;
+    }
+
+    /***********************************************************
+     * 3. Web Audio API Sound Effects
+     ***********************************************************/
+    let audioCtx = null;
+
+    function toggleMute() {
+      state.muted = !state.muted;
+      updateMuteUI();
+      saveState();
+    }
+
+    function updateMuteUI() {
+      const icon = document.getElementById('muteIcon');
+      const label = document.getElementById('muteLabel');
+      if (state.muted) {
+        if (icon) icon.className = 'fa-solid fa-volume-xmark text-rose-400';
+        if (label) label.textContent = 'Muted';
+      } else {
+        if (icon) icon.className = 'fa-solid fa-volume-high text-amber-400';
+        if (label) label.textContent = 'Sound On';
+      }
+    }
+
+    function ensureAudioCtx() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playTickSound() {
+      if (state.muted) return;
+      ensureAudioCtx();
+      if (!audioCtx) return;
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(620 + Math.random() * 140, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(220, audioCtx.currentTime + 0.045);
+
+      gain.gain.setValueAtTime(0.11, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.05);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.055);
+    }
+
+    function playWinSound() {
+      if (state.muted) return;
+      ensureAudioCtx();
+      if (!audioCtx) return;
+
+      const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
+      notes.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const start = audioCtx.currentTime + idx * 0.095;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, start);
+
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.14, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + 0.48);
+      });
+    }
+
+    function populateVoices() {
+      if (!('speechSynthesis' in window)) return;
+      const select = document.getElementById('voiceSelect');
+      if (!select) return;
+      const voices = window.speechSynthesis.getVoices();
+      const currentVal = state.voiceURI || '';
+      select.innerHTML = `<option value="">System Default Voice</option>`;
+      voices.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.voiceURI;
+        opt.textContent = `${v.name} (${v.lang})`;
+        if (v.voiceURI === currentVal) opt.selected = true;
+        select.appendChild(opt);
+      });
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = populateVoices;
+    }
+
+    function testVoiceAnnouncement(isGrand = false) {
+      speakWinner('Alex', true, isGrand);
+    }
+
+    function speakWinner(name, force = false, isGrand = false) {
+      if (!force && (!state.voiceEnabled || state.muted)) return;
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const template = isGrand
+          ? (state.grandVoiceTemplate || DEFAULT_GRAND_VOICE_TEMPLATE)
+          : (state.voiceTemplate || DEFAULT_VOICE_TEMPLATE);
+        const text = template.replace(/\{name\}/gi, name);
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.rate = Number(state.voiceRate) || 0.95;
+        utterance.pitch = 1.05;
+        utterance.volume = 1;
+        if (state.voiceURI) {
+          const match = window.speechSynthesis.getVoices().find(v => v.voiceURI === state.voiceURI);
+          if (match) utterance.voice = match;
+        }
+        window.speechSynthesis.speak(utterance);
+      } catch (e) {
+        console.warn('Voice reader error:', e);
+      }
+    }
+
+    /***********************************************************
+     * 4. Wheel Canvas Rendering & Spinning Physics
+     ***********************************************************/
+    const wheelCanvas = document.getElementById('wheelCanvas');
+    const ctx = wheelCanvas.getContext('2d');
+    const wheelPointer = document.getElementById('wheelPointer');
+
+    function resizeWheelCanvas() {
+      const container = document.getElementById('wheelContainer');
+      if (!container) return;
+      const rect = container.getBoundingClientRect();
+      const size = Math.max(240, Math.floor(Math.min(rect.width, rect.height || rect.width)));
+      const dpr = window.devicePixelRatio || 1;
+      wheelCanvas.width = size * dpr;
+      wheelCanvas.height = size * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawWheel();
+    }
+
+    function drawWheel() {
+      const dpr = window.devicePixelRatio || 1;
+      const width = wheelCanvas.width / dpr;
+      const height = wheelCanvas.height / dpr;
+      if (width <= 0 || height <= 0) return;
+
+      const cx = width / 2;
+      const cy = height / 2;
+      const radius = Math.max(10, Math.min(cx, cy) - 10);
+
+      ctx.clearRect(0, 0, width, height);
+
+      const count = state.names.length;
+      if (count === 0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#1e293b';
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#334155';
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 18px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Add names to spin!', cx, cy - 16);
+        return;
+      }
+
+      const arc = (Math.PI * 2) / count;
+      const palette = THEMES[state.theme] || THEMES.classic;
+
+      for (let i = 0; i < count; i++) {
+        const startAngle = currentAngle + i * arc;
+        const endAngle = startAngle + arc;
+        const color = palette[i % palette.length];
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+
+        ctx.lineWidth = count > 30 ? 1 : 2;
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(startAngle + arc / 2);
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+
+        const fontSize = Math.max(10, Math.min(20, Math.floor((radius * 0.95) / Math.max(6, count * 0.72))));
+        ctx.font = `700 ${fontSize}px Inter, sans-serif`;
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = 'rgba(0,0,0,0.45)';
+        ctx.shadowBlur = 4;
+
+        let label = state.names[i];
+        const maxChars = count > 24 ? 10 : count > 14 ? 14 : 18;
+        if (label.length > maxChars) label = label.slice(0, maxChars - 1) + '…';
+
+        ctx.fillText(label, radius - 18, 0);
+        ctx.restore();
+      }
+
+      // Outer rim ring
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.stroke();
+
+      // Decorative rim bulbs
+      const bulbs = Math.min(36, Math.max(12, count * 2));
+      for (let i = 0; i < bulbs; i++) {
+        const a = currentAngle + (i / bulbs) * Math.PI * 2;
+        const bx = cx + Math.cos(a) * radius;
+        const by = cy + Math.sin(a) * radius;
+        ctx.beginPath();
+        ctx.arc(bx, by, 3, 0, Math.PI * 2);
+        ctx.fillStyle = i % 2 === 0 ? '#fde047' : '#ffffff';
+        ctx.fill();
+      }
+    }
+
+    function getWinnerIndex() {
+      const count = state.names.length;
+      if (count === 0) return -1;
+      const arc = (Math.PI * 2) / count;
+      // Top pointer is at -PI/2 (270 degrees)
+      const normalized = ((-Math.PI / 2 - currentAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      return Math.floor(normalized / arc) % count;
+    }
+
+    function spinWheel() {
+      if (isSpinning) return;
+      if (state.names.length === 0) {
+        showToast('Please add at least one name first!', 'warning');
+        return;
+      }
+
+      ensureAudioCtx();
+      isSpinning = true;
+      document.getElementById('spinBtn').disabled = true;
+      document.getElementById('centerSpinBtn').disabled = true;
+
+      // Time-based spin using configured duration (seconds)
+      spinDurationMs = clampSpinDuration(state.spinDuration) * 1000;
+      spinStartTime = performance.now();
+      spinStartAngle = currentAngle;
+
+      // Ensure plenty of exciting full rotations scaled to duration + random landing offset
+      const fullSpins = Math.max(4, Math.round(state.spinDuration * 1.4)) + Math.floor(Math.random() * 3);
+      const randomExtra = Math.random() * Math.PI * 2;
+      spinTotalRotation = fullSpins * Math.PI * 2 + randomExtra;
+
+      lastSegmentIndex = getWinnerIndex();
+      requestAnimationFrame(animateSpin);
+    }
+
+    function animateSpin(now) {
+      if (!isSpinning) return;
+
+      const elapsed = now - spinStartTime;
+      const t = Math.min(1, elapsed / spinDurationMs);
+      // Cubic/quartic ease-out for smooth, suspenseful deceleration
+      const eased = 1 - Math.pow(1 - t, 4);
+
+      currentAngle = spinStartAngle + spinTotalRotation * eased;
+      drawWheel();
+
+      // Check tick sound & pointer bounce
+      const segIdx = getWinnerIndex();
+      if (segIdx !== lastSegmentIndex) {
+        lastSegmentIndex = segIdx;
+        playTickSound();
+        wheelPointer.classList.add('pointer-tick');
+        setTimeout(() => wheelPointer.classList.remove('pointer-tick'), 55);
+      }
+
+      if (t >= 1) {
+        isSpinning = false;
+        document.getElementById('spinBtn').disabled = false;
+        document.getElementById('centerSpinBtn').disabled = false;
+
+        pendingWinnerIndex = getWinnerIndex();
+        pendingWinnerName = state.names[pendingWinnerIndex];
+
+        playWinSound();
+        launchConfetti();
+        openWinnerModal(pendingWinnerName);
+        const isGrandWinner = state.names.length === 1;
+        setTimeout(() => speakWinner(pendingWinnerName, false, isGrandWinner), 420);
+        return;
+      }
+
+      requestAnimationFrame(animateSpin);
+    }
+
+    wheelCanvas.addEventListener('click', spinWheel);
+
+    window.addEventListener('keydown', (e) => {
+      const tag = document.activeElement?.tagName;
+      if (e.code === 'Space' && tag !== 'TEXTAREA' && tag !== 'INPUT') {
+        e.preventDefault();
+        if (!document.getElementById('winnerModal').classList.contains('hidden')) return;
+        spinWheel();
+      }
+    });
+
+    /***********************************************************
+     * 5. Confetti Animation
+     ***********************************************************/
+    const confettiCanvas = document.getElementById('confettiCanvas');
+    const confettiCtx = confettiCanvas.getContext('2d');
+    let confettiParticles = [];
+    let confettiAnimId = null;
+
+    function launchConfetti() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+      confettiParticles = [];
+      const colors = ['#f59e0b', '#ec4899', '#6366f1', '#10b981', '#38bdf8', '#fde047'];
+
+      for (let i = 0; i < 130; i++) {
+        confettiParticles.push({
+          x: window.innerWidth / 2 + (Math.random() - 0.5) * 180,
+          y: window.innerHeight / 2 - 40,
+          vx: (Math.random() - 0.5) * 14,
+          vy: (Math.random() * -12) - 4,
+          size: 6 + Math.random() * 6,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rotation: Math.random() * 360,
+          vRot: (Math.random() - 0.5) * 12,
+          life: 1
+        });
+      }
+
+      if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+      animateConfetti();
+    }
+
+    function animateConfetti() {
+      confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      let alive = false;
+
+      for (const p of confettiParticles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.28; // gravity
+        p.vx *= 0.99;
+        p.rotation += p.vRot;
+        p.life -= 0.0085;
+
+        if (p.life > 0 && p.y < confettiCanvas.height + 30) {
+          alive = true;
+          confettiCtx.save();
+          confettiCtx.globalAlpha = Math.max(0, p.life);
+          confettiCtx.translate(p.x, p.y);
+          confettiCtx.rotate((p.rotation * Math.PI) / 180);
+          confettiCtx.fillStyle = p.color;
+          confettiCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+          confettiCtx.restore();
+        }
+      }
+
+      if (alive) {
+        confettiAnimId = requestAnimationFrame(animateConfetti);
+      } else {
+        confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      }
+    }
+
+    /***********************************************************
+     * 6. Winner Modal & Picked List Management
+     ***********************************************************/
+    function openWinnerModal(name) {
+      document.getElementById('winnerNameDisplay').textContent = name;
+      const bannerPill = document.getElementById('winnerBannerPill');
+      if (bannerPill) {
+        if (state.names.length === 1) {
+          bannerPill.classList.remove('hidden');
+        } else {
+          bannerPill.classList.add('hidden');
+        }
+      }
+      const modal = document.getElementById('winnerModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      // Highlight preferred action based on auto-remove toggle
+      const removeBtn = document.getElementById('modalRemoveBtn');
+      const keepBtn = document.getElementById('modalKeepBtn');
+      if (state.autoRemove) {
+        removeBtn.focus();
+      } else {
+        keepBtn.focus();
+      }
+    }
+
+    function confirmWinner(shouldRemove) {
+      const winnerRecord = {
+        id: Date.now() + Math.random().toString(16).slice(2),
+        name: pendingWinnerName,
+        timestamp: new Date().toLocaleString()
+      };
+
+      if (shouldRemove && pendingWinnerIndex > -1 && pendingWinnerIndex < state.names.length) {
+        state.names.splice(pendingWinnerIndex, 1);
+        document.getElementById('namesTextarea').value = state.names.join('\n');
+        state.picked.unshift(winnerRecord);
+        showToast(`"${pendingWinnerName}" moved to Picked List!`, 'success');
+      } else {
+        state.picked.unshift(winnerRecord);
+        showToast(`"${pendingWinnerName}" recorded in Picked List (kept on wheel).`, 'info');
+      }
+
+      saveState();
+      drawWheel();
+      renderWinnersList();
+
+      const modal = document.getElementById('winnerModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderWinnersList() {
+      const container = document.getElementById('winnersContainer');
+      if (state.picked.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 px-4 rounded-2xl bg-slate-900/50 border border-dashed border-slate-700">
+            <i class="fa-solid fa-trophy text-3xl text-slate-600 mb-3"></i>
+            <p class="text-slate-300 font-semibold">No winners picked yet</p>
+            <p class="text-xs text-slate-500 mt-1">Spin the wheel to pick your first winner!</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = state.picked.map((item, idx) => {
+        const num = state.picked.length - idx;
+        return `
+          <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-900/75 border border-slate-800 hover:border-slate-700 transition">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400/20 to-pink-500/20 border border-amber-400/30 flex items-center justify-center text-amber-300 font-extrabold text-sm shrink-0">
+                #${num}
+              </div>
+              <div class="min-w-0">
+                <p class="text-sm sm:text-base font-bold text-white truncate">${escapeHtml(item.name)}</p>
+                <p class="text-[11px] text-slate-500">${escapeHtml(item.timestamp || '')}</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="restoreWinner('${item.id}')" title="Restore back to wheel" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center gap-1 transition">
+                <i class="fa-solid fa-rotate-left"></i>
+                <span>Restore</span>
+              </button>
+              <button onclick="deleteWinner('${item.id}')" title="Remove entry" class="px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs transition">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function updateWinnerPrize(id, newPrize) {
+      const target = state.picked.find(p => p.id === id);
+      if (target) {
+        target.prize = newPrize.trim();
+        saveState();
+        showToast('Prize label updated', 'success');
+      }
+    }
+
+    function restoreWinner(id) {
+      const idx = state.picked.findIndex(p => p.id === id);
+      if (idx === -1) return;
+      const [item] = state.picked.splice(idx, 1);
+      state.names.push(item.name);
+      document.getElementById('namesTextarea').value = state.names.join('\n');
+      saveState();
+      drawWheel();
+      renderWinnersList();
+      showToast(`Restored "${item.name}" back to the wheel!`, 'success');
+    }
+
+    function deleteWinner(id) {
+      state.picked = state.picked.filter(p => p.id !== id);
+      saveState();
+      renderWinnersList();
+      showToast('Winner entry removed', 'info');
+    }
+
+    function restoreAllWinners() {
+      if (state.picked.length === 0) return;
+      openConfirmModal(
+        'Restore All Winners?',
+        `Move all ${state.picked.length} picked names back onto the wheel?`,
+        () => {
+          const namesToRestore = state.picked.map(p => p.name);
+          state.names.push(...namesToRestore);
+          state.picked = [];
+          document.getElementById('namesTextarea').value = state.names.join('\n');
+          saveState();
+          drawWheel();
+          renderWinnersList();
+          showToast('All winners restored to the wheel!', 'success');
+        }
+      );
+    }
+
+    function clearWinnersList() {
+      if (state.picked.length === 0) return;
+      openConfirmModal(
+        'Clear Winners List?',
+        'This will permanently clear all recorded winners from this tab.',
+        () => {
+          state.picked = [];
+          saveState();
+          renderWinnersList();
+          showToast('Winners list cleared', 'info');
+        }
+      );
+    }
+
+    function copyWinnersList() {
+      if (state.picked.length === 0) {
+        showToast('No winners to copy yet!', 'warning');
+        return;
+      }
+      const text = state.picked
+        .slice()
+        .reverse()
+        .map((w, i) => `${i + 1}. ${w.name} (${w.timestamp || ''})`)
+        .join('\n');
+
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Winners list copied to clipboard!', 'success');
+      } catch (e) {
+        showToast('Could not copy automatically.', 'warning');
+      }
+      document.body.removeChild(ta);
+    }
+
+    /***********************************************************
+     * 7. Active Names Controls
+     ***********************************************************/
+    function handleNamesInput() {
+      const raw = document.getElementById('namesTextarea').value;
+      state.names = raw
+        .split('\n')
+        .map(n => n.trim())
+        .filter(n => n.length > 0);
+      saveState();
+      drawWheel();
+    }
+
+    function shuffleNames() {
+      if (state.names.length < 2) return;
+      for (let i = state.names.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [state.names[i], state.names[j]] = [state.names[j], state.names[i]];
+      }
+      document.getElementById('namesTextarea').value = state.names.join('\n');
+      saveState();
+      drawWheel();
+      showToast('Names shuffled!', 'info');
+    }
+
+    function sortNames() {
+      state.names.sort((a, b) => a.localeCompare(b));
+      document.getElementById('namesTextarea').value = state.names.join('\n');
+      saveState();
+      drawWheel();
+      showToast('Names sorted A–Z', 'info');
+    }
+
+    function removeDuplicates() {
+      const seen = new Set();
+      const unique = [];
+      for (const n of state.names) {
+        const key = n.toLowerCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          unique.push(n);
+        }
+      }
+      const removed = state.names.length - unique.length;
+      state.names = unique;
+      document.getElementById('namesTextarea').value = state.names.join('\n');
+      saveState();
+      drawWheel();
+      showToast(removed > 0 ? `Removed ${removed} duplicate(s)` : 'No duplicates found', 'info');
+    }
+
+    function loadSampleNames() {
+      state.names = [...DEFAULT_NAMES];
+      document.getElementById('namesTextarea').value = state.names.join('\n');
+      saveState();
+      drawWheel();
+      showToast('Sample names loaded!', 'success');
+    }
+
+    function clearActiveNames() {
+      if (state.names.length === 0) return;
+      openConfirmModal(
+        'Clear Active Names?',
+        'This will remove all names currently on the wheel.',
+        () => {
+          state.names = [];
+          document.getElementById('namesTextarea').value = '';
+          saveState();
+          drawWheel();
+          showToast('Active names cleared', 'info');
+        }
+      );
+    }
+
+    /***********************************************************
+     * 8. Export / Import Data (Move to another device)
+     ***********************************************************/
+    function exportJSON() {
+      const payload = {
+        app: 'Prize Roulette',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        data: state
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `prize-roulette-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON backup downloaded!', 'success');
+    }
+
+    function exportCSV() {
+      const rows = [['Status', 'Order', 'Name', 'Timestamp']];
+      state.picked.slice().reverse().forEach((w, i) => {
+        rows.push(['Picked', i + 1, w.name, w.timestamp || '']);
+      });
+      state.names.forEach((n, i) => {
+        rows.push(['Active', i + 1, n, '']);
+      });
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `prize-roulette-data-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV file downloaded!', 'success');
+    }
+
+    function importJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const imported = parsed.data || parsed;
+          if (!Array.isArray(imported.names) || !Array.isArray(imported.picked)) {
+            throw new Error('Invalid format');
+          }
+          state = {
+            names: imported.names,
+            picked: imported.picked,
+            muted: Boolean(imported.muted),
+            autoRemove: imported.autoRemove !== false,
+            voiceEnabled: imported.voiceEnabled !== false,
+            voiceURI: typeof imported.voiceURI === 'string' ? imported.voiceURI : '',
+            voiceRate: typeof imported.voiceRate === 'number' ? imported.voiceRate : 0.95,
+            voiceTemplate: typeof imported.voiceTemplate === 'string' ? imported.voiceTemplate : DEFAULT_VOICE_TEMPLATE,
+            grandVoiceTemplate: typeof imported.grandVoiceTemplate === 'string' ? imported.grandVoiceTemplate : DEFAULT_GRAND_VOICE_TEMPLATE,
+            theme: typeof imported.theme === 'string' && THEMES[imported.theme] ? imported.theme : 'classic',
+            wheelTitle: typeof imported.wheelTitle === 'string' ? imported.wheelTitle : DEFAULT_WHEEL_TITLE,
+            spinDuration: clampSpinDuration(imported.spinDuration ?? DEFAULT_SPIN_DURATION)
+          };
+          document.getElementById('namesTextarea').value = state.names.join('\n');
+          document.getElementById('autoRemoveToggle').checked = state.autoRemove;
+          document.getElementById('voiceReaderToggle').checked = state.voiceEnabled;
+          document.getElementById('voiceRateInput').value = state.voiceRate;
+          document.getElementById('voiceRateLabel').textContent = `${Number(state.voiceRate).toFixed(2)}x`;
+          document.getElementById('voiceTemplateInput').value = state.voiceTemplate;
+          document.getElementById('grandVoiceTemplateInput').value = state.grandVoiceTemplate;
+          document.getElementById('themeSelect').value = state.theme;
+          document.getElementById('wheelTitleInput').value = state.wheelTitle;
+          updateWheelTitleBanner();
+          populateVoices();
+          document.getElementById('spinDurationInput').value = state.spinDuration;
+          updateMuteUI();
+          saveState();
+          drawWheel();
+          renderWinnersList();
+          showToast('Backup restored successfully!', 'success');
+        } catch (err) {
+          showToast('Invalid JSON backup file.', 'warning');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    /***********************************************************
+     * 9. Tabs, Fullscreen & Modals
+     ***********************************************************/
+    function switchTab(tab) {
+      const wheelTab = document.getElementById('tabWheel');
+      const namesTab = document.getElementById('tabNames');
+      const pickedTab = document.getElementById('tabPicked');
+
+      const btnWheel = document.getElementById('tabBtnWheel');
+      const btnNames = document.getElementById('tabBtnNames');
+      const btnPicked = document.getElementById('tabBtnPicked');
+
+      const inactiveClass = 'tab-btn px-3 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition text-slate-400 hover:text-white';
+
+      [wheelTab, namesTab, pickedTab].forEach(el => {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      });
+
+      btnWheel.className = inactiveClass;
+      btnNames.className = inactiveClass;
+      btnPicked.className = inactiveClass;
+
+      if (tab === 'wheel') {
+        wheelTab.classList.remove('hidden');
+        wheelTab.classList.add('flex');
+        btnWheel.className = 'tab-btn px-3 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition bg-gradient-to-r from-pink-500 to-amber-500 text-white shadow-lg';
+        setTimeout(resizeWheelCanvas, 50);
+      } else if (tab === 'names') {
+        namesTab.classList.remove('hidden');
+        namesTab.classList.add('flex');
+        btnNames.className = 'tab-btn px-3 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-lg';
+      } else {
+        pickedTab.classList.remove('hidden');
+        pickedTab.classList.add('flex');
+        btnPicked.className = 'tab-btn px-3 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition bg-gradient-to-r from-amber-500 to-pink-600 text-white shadow-lg';
+        renderWinnersList();
+      }
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {
+          showToast('Fullscreen is not supported in this view.', 'warning');
+        });
+      } else {
+        document.exitFullscreen?.();
+      }
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      const icon = document.getElementById('fullscreenIcon');
+      const label = document.getElementById('fullscreenLabel');
+      if (document.fullscreenElement) {
+        icon.className = 'fa-solid fa-compress';
+        if (label) label.textContent = 'Exit Fullscreen';
+      } else {
+        icon.className = 'fa-solid fa-expand';
+        if (label) label.textContent = 'Fullscreen';
+      }
+      setTimeout(resizeWheelCanvas, 100);
+    });
+
+    function openInstallModal() {
+      const m = document.getElementById('installModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeInstallModal() {
+      const m = document.getElementById('installModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onConfirm;
+      const m = document.getElementById('confirmModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const m = document.getElementById('confirmModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    document.getElementById('confirmActionBtn').addEventListener('click', () => {
+      if (confirmCallback) confirmCallback();
+      closeConfirmModal();
+    });
+
+    /***********************************************************
+     * 10. Helpers (Toast & XSS Escape)
+     ***********************************************************/
+    let toastTimer = null;
+    function showToast(msg, type = 'info') {
+      const toast = document.getElementById('toast');
+      const icon = document.getElementById('toastIcon');
+      const text = document.getElementById('toastMessage');
+      text.textContent = msg;
+
+      if (type === 'success') icon.className = 'fa-solid fa-circle-check text-emerald-400';
+      else if (type === 'warning') icon.className = 'fa-solid fa-triangle-exclamation text-amber-400';
+      else icon.className = 'fa-solid fa-circle-info text-sky-400';
+
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Initialize on load
+    window.addEventListener('resize', resizeWheelCanvas);
+    window.onload = function () {
+      loadState();
+      resizeWheelCanvas();
+    };
+  </script>
+</body>
+</html>
